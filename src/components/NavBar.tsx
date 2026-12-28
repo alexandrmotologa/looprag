@@ -38,8 +38,8 @@ export function NavBar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-[#FFFFFF]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+      <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3 sm:gap-6 min-w-0">
           <Link
             href="/"
             className="flex items-center gap-2 text-[#111827] hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
@@ -73,20 +73,20 @@ export function NavBar() {
             </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="flex items-center gap-0.5 sm:gap-1">
             {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[12.5px] sm:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? "bg-[#111827] text-white"
                       : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
                   }`}
                 >
-                  <Icon size={15} weight={active ? "bold" : "regular"} className="shrink-0" />
+                  <Icon size={15} weight={active ? "bold" : "regular"} className="hidden sm:inline-block shrink-0" />
                   <span>{label}</span>
                 </Link>
               );
