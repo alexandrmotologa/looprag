@@ -327,7 +327,10 @@ BEGIN
   safe_k := least(greatest(coalesce(p_rrf_k, 60), 1), 200)::double precision;
 
   IF clean_query <> '' THEN
-    ts_q := plainto_tsquery('english', clean_query);
+    SELECT array_to_string(array_agg(DISTINCT lex), ' | ')::tsquery
+      INTO ts_q
+    FROM unnest(tsvector_to_array(to_tsvector('english', clean_query))) AS lex
+    WHERE lex ~ '^[a-z0-9]+$';
   END IF;
 
   RETURN QUERY
