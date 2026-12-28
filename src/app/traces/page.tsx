@@ -24,15 +24,15 @@ export default function TracesPage() {
     try {
       const items = await fetchTraces(50);
       setTraces(items);
-      if (items.length > 0 && !selectedId) {
-        setSelectedId(items[0].trace_id);
+      if (items.length > 0) {
+        setSelectedId((prev) => prev ?? items[0].trace_id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load execution traces.");
     } finally {
       setLoading(false);
     }
-  }, [selectedId]);
+  }, []);
 
   useEffect(() => {
     void loadTraces();

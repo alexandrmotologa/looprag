@@ -1,7 +1,11 @@
 import type { TraceRecord } from "./types";
 
 function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? "");
+  let str = String(value ?? "");
+  // Neutralize spreadsheet formula injection (CWE-1236).
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
