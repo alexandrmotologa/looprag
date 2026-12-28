@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAFAF9;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3F4F6;
+  --border-rule: #E5E7EB;
+  --border-strong: #D1D5DB;
+  --ink-primary: #111827;
+  --ink-secondary: #4B5563;
+  --ink-muted: #6B7280;
+  --accent-emerald: #059669;
+  --accent-emerald-bg: #ECFDF5;
+  --accent-emerald-border: #A7F3D0;
+  --accent-amber: #B45309;
+  --accent-amber-bright: #D97706;
+  --accent-amber-bg: #FFFBEB;
+  --accent-amber-border: #FDE68A;
+  --accent-rose: #BE123C;
+  --accent-rose-bright: #E11D48;
+  --accent-rose-bg: #FFF1F2;
+  --accent-rose-border: #FECDD3;
+  --accent-indigo: #4338CA;
+  --accent-indigo-bright: #4F46E5;
+  --accent-indigo-bg: #EEF2FF;
+  --accent-indigo-border: #C7D2FE;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: #C7D2FE;
+  color: #111827;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent-indigo-bright);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-indigo-bright);
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars aligned to porcelain palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9CA3AF;
+}
+
+@keyframes dashFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.signal-dash-active {
+  animation: dashFlow 0.9s linear infinite;
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.signal-node-active {
+  animation: pulseRing 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-dash-active,
+  .signal-node-active {
+    animation: none;
+  }
+}
+
+.panel-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-rule);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
