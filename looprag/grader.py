@@ -327,7 +327,9 @@ def verify_answer_grounding(
         num_tokens = extract_numeric_tokens(clean_sent)
         unverified: list[str] = []
         for tok in num_tokens:
-            if tok.lower() not in evidence_low:
+            # Strict non-alphanumeric boundaries prevent "5%" matching "15%" or "2" matching "20".
+            pattern = rf"(?<![a-z0-9.]){re.escape(tok.lower())}(?![a-z0-9%])"
+            if re.search(pattern, evidence_low) is None:
                 unverified.append(tok)
 
         if not trusted_chunks:
