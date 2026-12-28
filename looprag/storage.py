@@ -501,7 +501,7 @@ class SQLiteStorage:
             return cur.rowcount > 0
 
     async def counts(self, workspace_id: str) -> tuple[int, int, int]:
-        await self.ensure_seeded(workspace_id)
+        """Read-only workspace counts; must never auto-seed arbitrary workspaces."""
         with self._lock:
             d = int(
                 self._conn.execute(
@@ -707,35 +707,33 @@ class SupabaseStorage:
         headers = self._headers(workspace_id)
         d_resp = await self._client.get(
             f"{self._base}/looprag_documents",
-            params={"select": "*", "order": "is_custom.desc,doc_code.asc"},
+            params={
+                "select": "*,looprag_chunks(count)",
+                "order": "is_custom.desc,doc_code.asc",
+            },
             headers=headers,
         )
         d_resp.raise_for_status()
-        c_resp = await self._client.get(
-            f"{self._base}/looprag_chunks",
-            params={"select": "doc_id"},
-            headers=headers,
-        )
-        c_resp.raise_for_status()
-        chunk_counts: dict[str, int] = {}
-        for row in c_resp.json():
-            chunk_counts[row["doc_id"]] = chunk_counts.get(row["doc_id"], 0) + 1
 
-        return [
-            DocumentSummary(
-                id=r["id"],
-                doc_code=r["doc_code"],
-                title=r["title"],
-                category=r["category"],
-                content=r["content"],
-                chunk_count=chunk_counts.get(r["id"], 0),
-                is_seeded=bool(r["is_seeded"]),
-                is_custom=bool(r["is_custom"]),
-                has_injection_warning=bool(r.get("has_injection_warning", False)),
-                created_at=r["created_at"],
+        summaries: list[DocumentSummary] = []
+        for r in d_resp.json():
+            agg = r.get("looprag_chunks") or []
+            chunk_count = int(agg[0].get("count", 0)) if agg and isinstance(agg[0], dict) else 0
+            summaries.append(
+                DocumentSummary(
+                    id=r["id"],
+                    doc_code=r["doc_code"],
+                    title=r["title"],
+                    category=r["category"],
+                    content=r["content"],
+                    chunk_count=chunk_count,
+                    is_seeded=bool(r["is_seeded"]),
+                    is_custom=bool(r["is_custom"]),
+                    has_injection_warning=bool(r.get("has_injection_warning", False)),
+                    created_at=r["created_at"],
+                )
             )
-            for r in d_resp.json()
-        ]
+        return summaries
 
     async def create_document(
         self,
@@ -793,12 +791,24 @@ class SupabaseStorage:
                     "is_seeded": False,
                 }
             )
-        c_resp = await self._client.post(
-            f"{self._base}/looprag_chunks",
-            headers=headers,
-            json=chunk_payloads,
-        )
-        c_resp.raise_for_status()
+        try:
+            c_resp = await self._client.post(
+                f"{self._base}/looprag_chunks",
+                headers=headers,
+                json=chunk_payloads,
+            )
+            c_resp.raise_for_status()
+        except Exception:
+            # Roll back parent document row to avoid orphan 0-chunk records.
+            try:
+                await self._client.delete(
+                    f"{self._base}/looprag_documents",
+                    params={"id": f"eq.{doc_id}", "workspace_id": f"eq.{workspace_id}"},
+                    headers=headers,
+                )
+            except Exception:
+                pass
+            raise
 
         summary = DocumentSummary(
             id=doc_id,
@@ -912,22 +922,27 @@ class SupabaseStorage:
         resp.raise_for_status()
         return len(resp.json()) > 0
 
+    async def _exact_count(self, table: str, workspace_id: str) -> int:
+        headers = {**self._headers(workspace_id), "Prefer": "count=exact"}
+        resp = await self._client.head(
+            f"{self._base}/{table}",
+            params={"select": "workspace_id"},
+            headers=headers,
+        )
+        resp.raise_for_status()
+        content_range = resp.headers.get("content-range", "")
+        if "/" in content_range:
+            total = content_range.rsplit("/", 1)[-1].strip()
+            if total.isdigit():
+                return int(total)
+        return 0
+
     async def counts(self, workspace_id: str) -> tuple[int, int, int]:
-        await self.ensure_seeded(workspace_id)
-        headers = self._headers(workspace_id)
-        d_resp = await self._client.get(
-            f"{self._base}/looprag_documents", params={"select": "id"}, headers=headers
-        )
-        c_resp = await self._client.get(
-            f"{self._base}/looprag_chunks", params={"select": "id"}, headers=headers
-        )
-        t_resp = await self._client.get(
-            f"{self._base}/looprag_traces", params={"select": "trace_id"}, headers=headers
-        )
-        d_resp.raise_for_status()
-        c_resp.raise_for_status()
-        t_resp.raise_for_status()
-        return len(d_resp.json()), len(c_resp.json()), len(t_resp.json())
+        """Read-only workspace counts; never auto-seeds arbitrary workspaces."""
+        d = await self._exact_count("looprag_documents", workspace_id)
+        c = await self._exact_count("looprag_chunks", workspace_id)
+        t = await self._exact_count("looprag_traces", workspace_id)
+        return d, c, t
 
     async def consume_rate_limit(
         self,
