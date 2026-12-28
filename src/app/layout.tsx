@@ -25,9 +25,24 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://looprag.vercel.app"),
   title: "looprag | Corrective RAG State-Machine Debugger",
   description:
     "Interactive LangGraph Corrective RAG (CRAG) and Self-RAG cyclic control loop with SSE streaming, hybrid RRF retry, hallucination verification, and Linear Naive RAG comparison.",
+  openGraph: {
+    title: "looprag | Corrective RAG State-Machine Debugger",
+    description:
+      "Inspect live LangGraph CRAG/Self-RAG retry cycles, query rewrites, hybrid pgvector + tsvector RRF recovery, and verbatim-number grounding checks.",
+    url: "https://looprag.vercel.app",
+    siteName: "looprag",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "looprag | Corrective RAG State-Machine Debugger",
+    description:
+      "Interactive LangGraph CRAG/Self-RAG control loop with SSE streaming and Linear vs LoopRAG comparison.",
+  },
 };
 
 export default function RootLayout({
