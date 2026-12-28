@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -43,14 +44,22 @@ from looprag.storage import (
 )
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 def _client_bucket(request: Request, settings: Settings, scope: str) -> str:
     raw_ip = request.client.host if request.client else "unknown"
     if settings.trust_proxy_headers:
+        vercel_ip = request.headers.get("x-vercel-forwarded-for", "").strip()
+        real_ip = request.headers.get("x-real-ip", "").strip()
         forwarded = request.headers.get("x-forwarded-for", "").strip()
-        if forwarded:
-            raw_ip = forwarded.split(",")[0].strip()
+        if vercel_ip:
+            raw_ip = vercel_ip.split(",")[-1].strip()
+        elif real_ip:
+            raw_ip = real_ip
+        elif forwarded:
+            # Use rightmost hop appended by the trusted proxy rather than client-spoofable index 0.
+            raw_ip = forwarded.split(",")[-1].strip()
     digest = hashlib.sha256(f"{settings.ip_salt}:{raw_ip}".encode()).hexdigest()[:24]
     return f"lr:{scope}:{digest}"
 
@@ -189,8 +198,16 @@ def create_app(
                     )
                     await storage.save_trace(trace)
                     await queue.put({"event": "done", "trace": trace.model_dump()})
-                except Exception as exc:  # pragma: no cover - defensive SSE error envelope
-                    await queue.put({"event": "error", "message": str(exc)[:240]})
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # pragma: no cover - defensive SSE error envelope
+                    logger.exception("Unhandled error inside CRAG stream worker")
+                    await queue.put(
+                        {
+                            "event": "error",
+                            "message": "Pipeline execution failed due to an internal error.",
+                        }
+                    )
                 finally:
                     await queue.put(None)
 
@@ -200,7 +217,10 @@ def create_app(
                     if await request.is_disconnected():
                         task.cancel()
                         break
-                    item = await queue.get()
+                    try:
+                        item = await asyncio.wait_for(queue.get(), timeout=1.0)
+                    except TimeoutError:
+                        continue
                     if item is None:
                         break
                     ev_name = str(item.pop("event", "message"))
